@@ -1,0 +1,800 @@
+```html
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Balap Kodok - Hardcore Mode</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;700;900&display=swap');
+
+        body {
+            font-family: 'Nunito', sans-serif;
+            background-color: #fecaca; /* Red 200 - Tema lebih agresif */
+            overflow: hidden;
+            touch-action: none;
+            user-select: none;
+        }
+
+        h1, h2, .font-fun {
+            font-family: 'Fredoka One', cursive;
+        }
+
+        /* Watermark */
+        .watermark {
+            position: absolute;
+            top: 5px;
+            right: 10px;
+            font-size: 0.75rem;
+            font-weight: 900;
+            color: rgba(255, 255, 255, 0.8);
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+            z-index: 100;
+            pointer-events: none;
+            font-family: 'Nunito', sans-serif;
+        }
+
+        /* Animasi Lompat */
+        @keyframes jumpAnim {
+            0% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-25px) scale(1.1); }
+            100% { transform: translateY(0) scale(1); }
+        }
+
+        .jumping {
+            animation: jumpAnim 0.1s ease-in-out; /* Animasi sangat cepat */
+        }
+
+        /* Garis Akhir */
+        .finish-line {
+            background-image: repeating-linear-gradient(45deg, #000 0, #000 10px, #fff 10px, #fff 20px);
+            width: 30px;
+            right: 5%;
+            top: 0;
+            bottom: 0;
+            position: absolute;
+            z-index: 0;
+            border-left: 3px solid #dc2626; /* Merah kuat */
+            box-shadow: -4px 0 10px rgba(220, 38, 38, 0.5);
+        }
+
+        .lane {
+            background-color: #fca5a5; /* Red 300 */
+            border-bottom: 2px dashed #ef4444; /* Red 500 */
+            position: relative;
+        }
+
+        .frog-container {
+            position: absolute;
+            left: 0%;
+            transition: left 0.05s linear; /* Transisi sangat responsif */
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            height: 100%;
+            padding-left: 10px;
+        }
+
+        .frog-emoji {
+            font-size: 2.5rem;
+            filter: drop-shadow(2px 4px 2px rgba(0,0,0,0.3));
+        }
+        
+        @media (min-width: 768px) {
+            .frog-emoji { font-size: 3rem; }
+        }
+
+        /* Penanda Pemain */
+        .player-badge {
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: #2563eb; /* Biru agar kontras di tema merah */
+            color: white;
+            font-size: 0.7rem;
+            font-weight: bold;
+            padding: 2px 8px;
+            border-radius: 10px;
+            white-space: nowrap;
+            z-index: 20;
+            text-transform: uppercase;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .btn-active:active { transform: scale(0.95); }
+
+        /* Custom Scrollbar */
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #ef4444; border-radius: 4px; }
+        
+        #login-screen, #leaderboard-screen { backdrop-filter: blur(8px); }
+        
+        .loading-spinner {
+            border: 3px solid rgba(255,255,255,0.3);
+            border-top: 3px solid white;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Efek getar saat AI hampir menang */
+        @keyframes shake {
+            0% { transform: translate(1px, 1px) rotate(0deg); }
+            10% { transform: translate(-1px, -2px) rotate(-1deg); }
+            20% { transform: translate(-3px, 0px) rotate(1deg); }
+            30% { transform: translate(3px, 2px) rotate(0deg); }
+            40% { transform: translate(1px, -1px) rotate(1deg); }
+            50% { transform: translate(-1px, 2px) rotate(-1deg); }
+            60% { transform: translate(-3px, 1px) rotate(0deg); }
+            70% { transform: translate(3px, 1px) rotate(-1deg); }
+            80% { transform: translate(-1px, -1px) rotate(1deg); }
+            90% { transform: translate(1px, 2px) rotate(0deg); }
+            100% { transform: translate(1px, -2px) rotate(-1deg); }
+        }
+        .danger-shake {
+            animation: shake 0.3s; /* Getaran lebih cepat */
+            animation-iteration-count: infinite;
+        }
+    </style>
+</head>
+<body class="flex flex-col h-screen max-h-screen relative">
+
+    <div class="watermark">by Alfi</div>
+
+    <!-- Header -->
+    <header class="text-center py-2 md:py-3 bg-red-700 text-white shadow-md z-10 relative flex justify-between items-center px-4 border-b-4 border-red-900">
+        <div class="text-xs md:text-sm font-bold bg-red-900 px-3 py-1 rounded-full flex items-center gap-1">
+            <span id="header-player-name" class="text-red-200">Tamu</span>
+            <span class="text-yellow-400 font-black ml-1"><span id="header-trophy-count">0</span> 🏆</span>
+        </div>
+        <h1 class="text-lg md:text-2xl tracking-wide drop-shadow-md mx-auto font-black text-red-100 uppercase italic">🔥 Mode Hardcore 🔥</h1>
+        <button id="btn-show-leaderboard" class="bg-yellow-500 text-yellow-900 hover:bg-yellow-400 px-3 py-1 rounded-full font-bold text-xs md:text-sm shadow-[0_3px_0_#a16207] active:translate-y-[3px] active:shadow-none transition flex items-center gap-1">
+            Top Global
+        </button>
+    </header>
+
+    <!-- Area Balapan -->
+    <main id="main-area" class="flex-grow relative overflow-hidden flex flex-col justify-center py-2 bg-red-200 transition-colors duration-200">
+        <div class="relative w-full max-w-5xl mx-auto shadow-2xl rounded-lg overflow-hidden border-4 border-red-800 bg-red-300">
+            <div class="finish-line"></div>
+
+            <!-- Track 1: Pemain -->
+            <div class="lane h-16 md:h-20 w-full">
+                <div id="frog-0" class="frog-container" style="left: 0%;">
+                    <div class="relative">
+                        <div id="player-label" class="player-badge shadow">KAMU</div>
+                        <div class="frog-emoji" id="emoji-0">🐸</div>
+                    </div>
+                </div>
+            </div>
+            <!-- Track 2: AI 1 (Merah) -->
+            <div class="lane h-16 md:h-20 w-full"><div id="frog-1" class="frog-container" style="left: 0%;"><div class="frog-emoji" id="emoji-1">😈</div></div></div>
+            <!-- Track 3: AI 2 (Tengkorak) -->
+            <div class="lane h-16 md:h-20 w-full"><div id="frog-2" class="frog-container" style="left: 0%;"><div class="frog-emoji" id="emoji-2">💀</div></div></div>
+            <!-- Track 4: AI 3 (Alien) -->
+            <div class="lane h-16 md:h-20 w-full border-b-0"><div id="frog-3" class="frog-container" style="left: 0%;"><div class="frog-emoji" id="emoji-3">👽</div></div></div>
+        </div>
+    </main>
+
+    <!-- Area Kontrol -->
+    <footer class="bg-white p-3 md:p-6 shadow-[0_-10px_15px_-3px_rgba(0,0,0,0.2)] z-10 rounded-t-[2rem]">
+        <div class="max-w-md mx-auto flex flex-col gap-3">
+            
+            <div id="game-controls" class="hidden">
+                <div class="flex justify-between items-center mb-1 px-2">
+                    <span class="text-red-600 font-black text-sm uppercase animate-pulse">Ketuk Secepat Mungkin!</span>
+                    <button id="btn-toggle-sound" class="text-xs bg-gray-200 hover:bg-gray-300 px-3 py-1 rounded-full font-bold text-gray-700 transition">🔊 ON</button>
+                </div>
+                
+                <button id="btn-jump" class="font-fun w-full bg-red-600 hover:bg-red-500 text-white text-4xl py-6 md:py-8 rounded-2xl shadow-[0_8px_0_#991b1b] active:shadow-none active:translate-y-[8px] transition-all btn-active border-2 border-red-800">
+                    LOMPAT!
+                </button>
+            </div>
+
+            <div id="setup-panel" class="flex flex-col gap-3">
+                <div class="text-center bg-red-100 p-3 rounded-xl border border-red-300">
+                    <p class="font-black text-red-800 text-sm mb-1 uppercase">Peringatan!</p>
+                    <p class="text-xs text-red-600 font-bold">Lawan BERGERAK KILAT. Siapkan jarimu!</p>
+                </div>
+                <button id="btn-start" class="font-fun w-full bg-blue-600 hover:bg-blue-500 text-white text-2xl py-4 rounded-2xl shadow-[0_6px_0_#1e3a8a] active:shadow-none active:translate-y-[6px] transition-all btn-active border-2 border-blue-800">
+                    TANTANG MEREKA!
+                </button>
+            </div>
+            
+        </div>
+    </footer>
+
+    <!-- Layar Login -->
+    <div id="login-screen" class="fixed inset-0 bg-red-900/90 z-[100] flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl p-6 md:p-8 max-w-sm w-full text-center shadow-2xl border-4 border-red-500 relative">
+            <div class="watermark text-red-800" style="text-shadow: none;">by Alfi</div>
+            <div class="text-6xl mb-2">🔥</div>
+            <h2 class="font-fun text-3xl text-red-600 mb-1 uppercase">Siapa Namamu?</h2>
+            <p class="text-gray-600 mb-6 text-xs font-bold">Masukkan nama untuk mengumpulkan piala di papan peringkat global.</p>
+            
+            <input type="text" id="player-name-input" placeholder="Nama (Maks 10 huruf)" maxlength="10" class="w-full px-4 py-3 border-2 border-red-300 rounded-xl mb-4 text-center font-black text-gray-800 focus:outline-none focus:border-red-600 text-lg uppercase bg-gray-50">
+            
+            <button id="btn-save-name" class="font-fun w-full bg-red-600 hover:bg-red-500 text-white text-xl py-3 rounded-xl shadow-[0_4px_0_#991b1b] active:translate-y-[4px] active:shadow-none transition-all">
+                MASUK KE ARENA
+            </button>
+            <p id="login-error" class="text-red-500 text-xs mt-2 font-bold hidden">Nama harus diisi!</p>
+        </div>
+    </div>
+
+    <!-- Layar Leaderboard -->
+    <div id="leaderboard-screen" class="hidden fixed inset-0 bg-black/80 z-[60] flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl p-6 w-full max-w-md shadow-2xl flex flex-col max-h-[85vh] border-4 border-yellow-500 relative">
+            <div class="watermark text-gray-400" style="text-shadow: none;">by Alfi</div>
+            <div class="flex justify-between items-center mb-4 border-b-2 border-gray-200 pb-3">
+                <h2 class="font-fun text-2xl text-yellow-600 flex items-center gap-2">🏆 PENGUASA ARENA</h2>
+                <button id="btn-close-leaderboard" class="bg-red-100 text-red-600 hover:bg-red-200 rounded-full w-8 h-8 flex items-center justify-center font-bold text-xl transition">&times;</button>
+            </div>
+            
+            <div id="leaderboard-loading" class="flex flex-col justify-center items-center py-10">
+                <div class="loading-spinner border-yellow-200 border-top-yellow-500 w-10 h-10 mb-3"></div>
+                <span class="text-gray-600 font-bold text-sm">Menyinkronkan Piala Global...</span>
+            </div>
+
+            <div class="flex-grow overflow-y-auto custom-scrollbar pr-2 hidden" id="leaderboard-list-container">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="text-gray-400 text-[10px] uppercase border-b-2 border-gray-200">
+                            <th class="pb-2 pl-2 w-12">Rank</th>
+                            <th class="pb-2">Gladiator</th>
+                            <th class="pb-2 text-right pr-2">Total Piala</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leaderboard-list" class="text-sm font-bold">
+                        <!-- Data masuk sini -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Menang/Kalah -->
+    <div id="result-modal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl border-4" id="result-box">
+            <div class="watermark text-gray-400" style="text-shadow: none;">by Alfi</div>
+            <div id="result-emoji" class="text-6xl mb-2 mt-4 animate-bounce">🏆</div>
+            <h2 id="result-title" class="font-fun text-4xl mb-1 uppercase tracking-wider">MENANG!</h2>
+            
+            <div id="reward-section" class="bg-yellow-50 border-2 border-yellow-200 rounded-xl py-3 my-4">
+                <p class="text-xs text-yellow-700 font-bold uppercase mb-1">Mendapat</p>
+                <div class="text-3xl font-black text-yellow-600 drop-shadow-sm">+1 🏆</div>
+            </div>
+
+            <p id="result-desc" class="text-gray-600 mb-4 text-sm font-bold px-4">Kamu sangat cepat!</p>
+            
+            <div id="save-status" class="mb-4 text-xs font-bold flex justify-center items-center gap-2 h-4"></div>
+
+            <button id="btn-close-result" class="font-fun w-full text-white text-xl py-4 rounded-xl shadow-[0_5px_0_rgba(0,0,0,0.2)] active:translate-y-[5px] active:shadow-none transition-all uppercase tracking-wide">
+                OKE
+            </button>
+        </div>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, setDoc, getDoc, onSnapshot, query, serverTimestamp, increment } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- FIREBASE INIT ---
+        let app, auth, db;
+        let currentUser = null;
+        let unsubscribeLeaderboard = null;
+        let unsubscribeMyStats = null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'balap-kodok-alfi';
+        let isFirebaseReady = false;
+
+        try {
+            const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+            if (firebaseConfig) {
+                app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+                isFirebaseReady = true;
+                initFirebaseAuth();
+            }
+        } catch (e) {
+            console.error("Firebase init failed:", e);
+        }
+
+        async function initFirebaseAuth() {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (error) {
+                console.error("Auth error:", error);
+            }
+        }
+
+        if (isFirebaseReady) {
+            onAuthStateChanged(auth, (user) => {
+                currentUser = user;
+                if (user && playerName) {
+                    listenToMyTrophies();
+                }
+            });
+        }
+
+        // --- GAME STATE ---
+        let playerName = localStorage.getItem('frogRaceAlfiName') || "";
+        let myTrophies = 0;
+        let soundEnabled = true;
+        let isRacing = false;
+        let positions = [0, 0, 0, 0];
+        let aiIntervals = [];
+
+        // --- KONFIGURASI AI SANGAT CEPAT ---
+        const FINISH_LINE = 85; 
+        const JUMP_DISTANCE = 1.8; // Lompatan pemain diperkecil sedikit agar butuh klik lebih sering
+        const TOTAL_FROGS = 4;
+        
+        // AI Settings (Ekstrem Cepat)
+        const AI_SETTINGS = {
+            minTime: 20,   // ms interval minimum (hampir tanpa jeda!)
+            maxTime: 100,  // ms interval maksimum (sangat cepat)
+            minJump: 0.5,  // persen lompatan minimum
+            maxJump: 2.0   // persen lompatan maksimum
+        };
+
+        // --- AUDIO ---
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+        function initAudio() {
+            if (!audioCtx) audioCtx = new AudioContext();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function playSound(type) {
+            if (!soundEnabled || !audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            const t = audioCtx.currentTime;
+
+            if (type === 'jump') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(500, t);
+                osc.frequency.exponentialRampToValueAtTime(1000, t + 0.03); // Durasi suara dipersingkat
+                gain.gain.setValueAtTime(0.2, t);
+                gain.gain.exponentialRampToValueAtTime(0.01, t + 0.03);
+                osc.start(t); osc.stop(t + 0.03);
+            } else if (type === 'win') {
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, i) => {
+                    const o = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    o.type = 'square'; o.connect(g); g.connect(audioCtx.destination);
+                    o.frequency.value = freq;
+                    g.gain.setValueAtTime(0.1, t + i*0.1);
+                    g.gain.exponentialRampToValueAtTime(0.01, t + i*0.1 + 0.3);
+                    o.start(t + i*0.1); o.stop(t + i*0.1 + 0.3);
+                });
+            } else if (type === 'lose') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(200, t);
+                osc.frequency.exponentialRampToValueAtTime(50, t + 0.6);
+                gain.gain.setValueAtTime(0.3, t);
+                gain.gain.exponentialRampToValueAtTime(0.01, t + 0.6);
+                osc.start(t); osc.stop(t + 0.6);
+            } else if (type === 'danger') {
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(150, t);
+                gain.gain.setValueAtTime(0.1, t);
+                gain.gain.linearRampToValueAtTime(0.01, t + 0.1);
+                osc.start(t); osc.stop(t + 0.1);
+            }
+        }
+
+        // --- DOM ELEMENTS ---
+        const ui = {
+            loginScreen: document.getElementById('login-screen'),
+            nameInput: document.getElementById('player-name-input'),
+            btnSaveName: document.getElementById('btn-save-name'),
+            loginError: document.getElementById('login-error'),
+            
+            headerName: document.getElementById('header-player-name'),
+            headerTrophy: document.getElementById('header-trophy-count'),
+            playerLabel: document.getElementById('player-label'),
+            mainArea: document.getElementById('main-area'),
+            
+            setupPanel: document.getElementById('setup-panel'),
+            gameControls: document.getElementById('game-controls'),
+            btnStart: document.getElementById('btn-start'),
+            btnJump: document.getElementById('btn-jump'),
+            btnToggleSound: document.getElementById('btn-toggle-sound'),
+            
+            resultModal: document.getElementById('result-modal'),
+            resultBox: document.getElementById('result-box'),
+            resultEmoji: document.getElementById('result-emoji'),
+            resultTitle: document.getElementById('result-title'),
+            resultDesc: document.getElementById('result-desc'),
+            rewardSection: document.getElementById('reward-section'),
+            btnCloseResult: document.getElementById('btn-close-result'),
+            saveStatus: document.getElementById('save-status'),
+            
+            leaderboardScreen: document.getElementById('leaderboard-screen'),
+            btnShowLeaderboard: document.getElementById('btn-show-leaderboard'),
+            btnCloseLeaderboard: document.getElementById('btn-close-leaderboard'),
+            leaderboardList: document.getElementById('leaderboard-list'),
+            leaderboardLoading: document.getElementById('leaderboard-loading'),
+            leaderboardContainer: document.getElementById('leaderboard-list-container')
+        };
+
+        const frogs = [];
+        const emojis = [];
+        for (let i = 0; i < TOTAL_FROGS; i++) {
+            frogs.push(document.getElementById(`frog-${i}`));
+            emojis.push(document.getElementById(`emoji-${i}`));
+        }
+
+        // --- INITIALIZATION ---
+        function checkLogin() {
+            if (playerName) {
+                ui.loginScreen.classList.add('hidden');
+                updatePlayerNameUI();
+                if(isFirebaseReady && currentUser) listenToMyTrophies();
+            } else {
+                ui.loginScreen.classList.remove('hidden');
+                ui.nameInput.focus();
+            }
+        }
+
+        function updatePlayerNameUI() {
+            ui.headerName.textContent = playerName;
+            ui.playerLabel.textContent = playerName.substring(0, 5);
+        }
+
+        ui.btnSaveName.addEventListener('click', () => {
+            const name = ui.nameInput.value.trim().toUpperCase();
+            if (name.length > 0) {
+                playerName = name;
+                localStorage.setItem('frogRaceAlfiName', playerName);
+                ui.loginError.classList.add('hidden');
+                ui.loginScreen.classList.add('hidden');
+                updatePlayerNameUI();
+                initAudio();
+                
+                if(isFirebaseReady && currentUser) {
+                    saveProfileToDatabase();
+                    listenToMyTrophies();
+                }
+            } else {
+                ui.loginError.classList.remove('hidden');
+            }
+        });
+
+        ui.btnToggleSound.addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            ui.btnToggleSound.textContent = soundEnabled ? '🔊 ON' : '🔇 OFF';
+            ui.btnToggleSound.className = soundEnabled 
+                ? 'text-xs bg-gray-200 hover:bg-gray-300 px-3 py-1 rounded-full font-bold text-gray-700 transition'
+                : 'text-xs bg-red-200 hover:bg-red-300 px-3 py-1 rounded-full font-bold text-red-700 transition';
+            if (soundEnabled) initAudio();
+        });
+
+        // --- DATABASE SYNC ---
+        async function saveProfileToDatabase() {
+            if (!isFirebaseReady || !currentUser) return;
+            const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'gladiators', currentUser.uid);
+            
+            try {
+                const docSnap = await getDoc(docRef);
+                if (!docSnap.exists()) {
+                    await setDoc(docRef, {
+                        name: playerName,
+                        trophies: 0,
+                        lastActive: serverTimestamp()
+                    });
+                } else {
+                    await setDoc(docRef, {
+                        name: playerName,
+                        lastActive: serverTimestamp()
+                    }, { merge: true });
+                }
+            } catch (e) {
+                console.error("Gagal simpan profil:", e);
+            }
+        }
+
+        function listenToMyTrophies() {
+            if (!isFirebaseReady || !currentUser) return;
+            if (unsubscribeMyStats) unsubscribeMyStats();
+
+            const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'gladiators', currentUser.uid);
+            unsubscribeMyStats = onSnapshot(docRef, (docSnap) => {
+                if (docSnap.exists()) {
+                    myTrophies = docSnap.data().trophies || 0;
+                    ui.headerTrophy.textContent = myTrophies;
+                }
+            });
+        }
+
+        async function addTrophy() {
+            if (!isFirebaseReady || !currentUser) return false;
+            
+            ui.saveStatus.classList.remove('hidden');
+            ui.saveStatus.className = 'mb-4 text-xs font-bold flex justify-center items-center gap-2 h-4 text-yellow-600';
+            ui.saveStatus.innerHTML = '<div class="loading-spinner border-yellow-200 border-top-yellow-500 w-3 h-3"></div> Menyimpan piala...';
+            
+            try {
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'gladiators', currentUser.uid);
+                await setDoc(docRef, {
+                    name: playerName,
+                    trophies: increment(1),
+                    lastActive: serverTimestamp()
+                }, { merge: true });
+                
+                ui.saveStatus.innerHTML = '✅ Piala tersimpan!';
+                ui.saveStatus.classList.replace('text-yellow-600', 'text-green-600');
+                return true;
+            } catch (e) {
+                console.error("Gagal tambah piala:", e);
+                ui.saveStatus.innerHTML = '❌ Gagal menyimpan';
+                ui.saveStatus.classList.replace('text-yellow-600', 'text-red-500');
+                return false;
+            }
+        }
+
+
+        // --- GAME LOGIC ---
+        function startGame() {
+            initAudio();
+            isRacing = true;
+            positions = [0, 0, 0, 0];
+            updateFrogPositions();
+            
+            ui.setupPanel.classList.add('hidden');
+            ui.gameControls.classList.remove('hidden');
+            ui.mainArea.classList.remove('danger-shake');
+            ui.mainArea.style.backgroundColor = '#fecaca';
+
+            startAI();
+        }
+
+        function jumpPlayer() {
+            if (!isRacing) return;
+            positions[0] += JUMP_DISTANCE;
+            playSound('jump');
+            triggerJumpAnimation(0);
+            updateFrogPositions();
+            checkWin(0);
+        }
+
+        function triggerJumpAnimation(index) {
+            const el = emojis[index];
+            el.classList.remove('jumping');
+            void el.offsetWidth;
+            el.classList.add('jumping');
+        }
+
+        function updateFrogPositions() {
+            let maxAIPos = 0;
+            for (let i = 0; i < TOTAL_FROGS; i++) {
+                frogs[i].style.left = `${Math.min(positions[i], 100)}%`;
+                if(i > 0 && positions[i] > maxAIPos) maxAIPos = positions[i];
+            }
+
+            if (isRacing) {
+                if (maxAIPos > 50 && maxAIPos < FINISH_LINE) {
+                    ui.mainArea.style.backgroundColor = '#fca5a5';
+                    if(Math.random() < 0.1) playSound('danger');
+                }
+                if (maxAIPos > 70 && maxAIPos < FINISH_LINE) {
+                    ui.mainArea.classList.add('danger-shake');
+                }
+            }
+        }
+
+        function startAI() {
+            stopAI();
+            for (let i = 1; i < TOTAL_FROGS; i++) {
+                function aiTick() {
+                    if (!isRacing) return;
+                    
+                    let jumpPower = Math.random() * (AI_SETTINGS.maxJump - AI_SETTINGS.minJump) + AI_SETTINGS.minJump;
+                    
+                    // AI Ketinggalan? Melesat lebih cepat!
+                    if (positions[i] < positions[0] - 5) {
+                        jumpPower *= 1.5; 
+                    }
+
+                    positions[i] += jumpPower;
+                    triggerJumpAnimation(i);
+                    updateFrogPositions();
+                    checkWin(i);
+
+                    if (isRacing) {
+                        let nextTime = Math.random() * (AI_SETTINGS.maxTime - AI_SETTINGS.minTime) + AI_SETTINGS.minTime;
+                        // Semakin dekat finish, interval AI makin gila (cepat)
+                        if (positions[i] > 50) nextTime *= 0.6; 
+                        aiIntervals[i] = setTimeout(aiTick, nextTime);
+                    }
+                }
+                // AI meluncur di awal sangat cepat
+                aiIntervals[i] = setTimeout(aiTick, Math.random() * 100 + 20);
+            }
+        }
+
+        function stopAI() {
+            for (let i = 1; i < TOTAL_FROGS; i++) {
+                if (aiIntervals[i]) clearTimeout(aiIntervals[i]);
+            }
+            aiIntervals = [];
+        }
+
+        function checkWin(frogIndex) {
+            if (positions[frogIndex] >= FINISH_LINE) {
+                isRacing = false;
+                stopAI();
+                ui.mainArea.classList.remove('danger-shake');
+                showResult(frogIndex);
+            }
+        }
+
+        async function showResult(frogIndex) {
+            if (frogIndex === 0) {
+                playSound('win');
+                ui.resultEmoji.textContent = "👑";
+                ui.resultTitle.textContent = "KAMU MENANG!";
+                ui.resultTitle.className = "font-fun text-4xl mb-1 uppercase tracking-wider text-green-600";
+                ui.resultDesc.textContent = "Kecepatan jari yang mustahil! Lawan tak berkutik.";
+                ui.rewardSection.classList.remove('hidden');
+                
+                ui.resultBox.className = "bg-white rounded-3xl p-6 max-w-sm w-full text-center shadow-[0_0_40px_rgba(34,197,94,0.5)] border-4 border-green-500";
+                ui.btnCloseResult.className = "font-fun w-full bg-green-500 hover:bg-green-600 text-white text-xl py-4 rounded-xl shadow-[0_5px_0_#166534] active:translate-y-[5px] active:shadow-none transition-all uppercase tracking-wide mt-2";
+                
+                await addTrophy();
+
+            } else {
+                playSound('lose');
+                ui.resultEmoji.textContent = emojis[frogIndex].textContent;
+                ui.resultTitle.textContent = "KAMU KALAH!";
+                ui.resultTitle.className = "font-fun text-4xl mb-1 uppercase tracking-wider text-red-600";
+                ui.resultDesc.textContent = `Lawan terlalu cepat untukmu. Butuh jempol kilat!`;
+                ui.rewardSection.classList.add('hidden');
+                ui.saveStatus.classList.add('hidden');
+                
+                ui.resultBox.className = "bg-white rounded-3xl p-6 max-w-sm w-full text-center shadow-[0_0_40px_rgba(239,68,68,0.5)] border-4 border-red-500";
+                ui.btnCloseResult.className = "font-fun w-full bg-red-600 hover:bg-red-700 text-white text-xl py-4 rounded-xl shadow-[0_5px_0_#7f1d1d] active:translate-y-[5px] active:shadow-none transition-all uppercase tracking-wide mt-4";
+            }
+
+            setTimeout(() => {
+                ui.resultModal.classList.remove('hidden');
+            }, 400);
+        }
+
+        ui.btnCloseResult.addEventListener('click', () => {
+            ui.resultModal.classList.add('hidden');
+            ui.gameControls.classList.add('hidden');
+            ui.setupPanel.classList.remove('hidden');
+            positions = [0, 0, 0, 0];
+            updateFrogPositions();
+            ui.mainArea.style.backgroundColor = '#fecaca';
+        });
+
+        // --- CONTROLS ---
+        ui.btnStart.addEventListener('click', startGame);
+        
+        ui.btnJump.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            jumpPlayer();
+        }, {passive: false});
+
+        ui.btnJump.addEventListener('mousedown', (e) => {
+            if(e.button === 0) jumpPlayer();
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && isRacing && !e.repeat) {
+                e.preventDefault();
+                jumpPlayer();
+            }
+        });
+
+        // --- LEADERBOARD LOGIC ---
+        ui.btnShowLeaderboard.addEventListener('click', () => {
+            ui.leaderboardScreen.classList.remove('hidden');
+            loadLeaderboard();
+        });
+
+        ui.btnCloseLeaderboard.addEventListener('click', () => {
+            ui.leaderboardScreen.classList.add('hidden');
+            if (unsubscribeLeaderboard) {
+                unsubscribeLeaderboard();
+            }
+        });
+
+        function loadLeaderboard() {
+            if (!isFirebaseReady || !currentUser) {
+                ui.leaderboardLoading.classList.add('hidden');
+                ui.leaderboardContainer.classList.remove('hidden');
+                ui.leaderboardList.innerHTML = '<tr><td colspan="3" class="text-center py-6 text-red-500 font-bold bg-red-50 rounded-lg">Database Offline</td></tr>';
+                return;
+            }
+
+            ui.leaderboardLoading.classList.remove('hidden');
+            ui.leaderboardContainer.classList.add('hidden');
+            
+            const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'gladiators');
+            const q = query(colRef);
+
+            if (unsubscribeLeaderboard) unsubscribeLeaderboard();
+
+            unsubscribeLeaderboard = onSnapshot(q, (snapshot) => {
+                ui.leaderboardLoading.classList.add('hidden');
+                ui.leaderboardContainer.classList.remove('hidden');
+                
+                let players = [];
+                snapshot.forEach((doc) => {
+                    players.push({ id: doc.id, ...doc.data() });
+                });
+
+                players.sort((a, b) => (b.trophies || 0) - (a.trophies || 0));
+                players = players.slice(0, 50);
+
+                ui.leaderboardList.innerHTML = '';
+                
+                if (players.length === 0 || players[0].trophies === 0) {
+                    ui.leaderboardList.innerHTML = '<tr><td colspan="3" class="text-center py-8 text-gray-500 italic">Belum ada yang berhasil menaklukkan arena ini.</td></tr>';
+                    return;
+                }
+
+                players.forEach((player, index) => {
+                    if(player.trophies === 0) return;
+
+                    const tr = document.createElement('tr');
+                    tr.className = "border-b border-gray-100 last:border-0 hover:bg-yellow-50 transition";
+                    
+                    let rankDisplay = `<span class="text-gray-500 font-black text-lg">#${index + 1}</span>`;
+                    let rowBgClass = "";
+                    
+                    if(index === 0) { rankDisplay = '👑'; rowBgClass = "bg-yellow-100"; }
+                    else if(index === 1) { rankDisplay = '🥈'; rowBgClass = "bg-gray-100"; }
+                    else if(index === 2) { rankDisplay = '🥉'; rowBgClass = "bg-orange-50"; }
+
+                    const isMe = player.id === currentUser.uid;
+                    const nameClass = isMe ? 'font-black text-red-600' : 'text-gray-800 font-bold';
+                    
+                    if(isMe && index > 2) rowBgClass = "bg-red-50";
+                    if(rowBgClass) tr.className += ` ${rowBgClass}`;
+
+                    tr.innerHTML = `
+                        <td class="py-3 pl-2 text-center text-xl">${rankDisplay}</td>
+                        <td class="py-3 ${nameClass} truncate max-w-[150px] uppercase text-sm md:text-base">
+                            ${player.name}
+                            ${isMe ? '<span class="text-[10px] ml-1 bg-red-600 text-white px-1 rounded">KAMU</span>' : ''}
+                        </td>
+                        <td class="py-3 text-right pr-2">
+                            <span class="font-black text-lg md:text-xl text-yellow-600">${player.trophies}</span>
+                            <span class="text-sm">🏆</span>
+                        </td>
+                    `;
+                    ui.leaderboardList.appendChild(tr);
+                });
+
+            }, (error) => {
+                console.error("Error leaderboard:", error);
+                ui.leaderboardLoading.classList.add('hidden');
+                ui.leaderboardList.innerHTML = '<tr><td colspan="3" class="text-center py-4 text-red-500 font-bold">Gagal memuat papan peringkat.</td></tr>';
+            });
+        }
+
+        checkLogin();
+
+    </script>
+</body>
+</html>
+ 
